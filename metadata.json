@@ -1,0 +1,6 @@
+{
+  "name": "365 Taka",
+  "description": "Flexible 1–365 daily Taka savings challenge tracker in Bangla with Google Sign-In and cloud backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

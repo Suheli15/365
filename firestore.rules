@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.backupEnabled is bool &&
+             data.reminderEnabled is bool &&
+             data.reminderHour is int &&
+             data.reminderHour >= 0 &&
+             data.reminderHour <= 23 &&
+             data.reminderMinute is int &&
+             data.reminderMinute >= 0 &&
+             data.reminderMinute <= 59 &&
+             data.themeMode is string &&
+             data.themeMode in ['light', 'dark', 'system'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSavingsEntry(data, userId, entryId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.number is int &&
+             data.number >= 1 &&
+             data.number <= 365 &&
+             data.amount is int &&
+             data.amount == data.number &&
+             entryId == string(data.number) &&
+             data.cutDateDhaka is string &&
+             data.cutDateDhaka.size() == 10 &&
+             data.cutDateDhaka.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.cutMonthDhaka is string &&
+             data.cutMonthDhaka.size() == 7 &&
+             data.cutMonthDhaka.matches('^[0-9]{4}-[0-9]{2}$') &&
+             data.cutTimeLabel is string &&
+             data.cutTimeLabel.size() >= 1 &&
+             data.cutTimeLabel.size() <= 60 &&
+             (!('batchId' in data) || (data.batchId is string && data.batchId.size() >= 1 && data.batchId.size() <= 64 && data.batchId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- User Settings Collection ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'backupEnabled', 'reminderEnabled',
+                         'reminderHour', 'reminderMinute', 'themeMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'backupEnabled', 'reminderEnabled',
+                         'reminderHour', 'reminderMinute', 'themeMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'backupEnabled', 'reminderEnabled',
+                         'reminderHour', 'reminderMinute', 'themeMode',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      // --- Savings Cut Entries Subcollection (one document per number 1..365) ---
+      match /entries/{entryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(entryId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'number', 'amount',
+                           'cutDateDhaka', 'cutMonthDhaka', 'cutTimeLabel',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'number', 'amount',
+                           'cutDateDhaka', 'cutMonthDhaka', 'cutTimeLabel',
+                           'batchId', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSavingsEntry(incoming(), userId, entryId);
+
+        // Entries are immutable once cut; undo/delete removes the document to restore the number
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+    }
+  }
+}

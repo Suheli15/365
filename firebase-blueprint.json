@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user preferences for backup, theme mode, and daily reminder time.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the document path userId."
+        },
+        "backupEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic Firestore cloud backup is turned on."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether daily savings reminder notification is enabled."
+        },
+        "reminderHour": {
+          "type": "integer",
+          "description": "Hour of day (0-23) for daily reminder in local time."
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "description": "Minute of hour (0-59) for daily reminder in local time."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Selected visual theme mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "backupEnabled",
+        "reminderEnabled",
+        "reminderHour",
+        "reminderMinute",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsEntry": {
+      "title": "SavingsEntry",
+      "description": "An immutable savings cut for one unique challenge number from 1 to 365.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent userId path segment."
+        },
+        "number": {
+          "type": "integer",
+          "description": "Challenge number from 1 to 365."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Bangladeshi taka amount equal to number (1-365)."
+        },
+        "cutDateDhaka": {
+          "type": "string",
+          "description": "Cut date formatted as YYYY-MM-DD in Asia/Dhaka timezone."
+        },
+        "cutMonthDhaka": {
+          "type": "string",
+          "description": "Cut month formatted as YYYY-MM in Asia/Dhaka timezone."
+        },
+        "cutTimeLabel": {
+          "type": "string",
+          "description": "Display label formatted in Asia/Dhaka timezone with English digits."
+        },
+        "batchId": {
+          "type": "string",
+          "description": "Optional identifier linking numbers cut together in a combination deposit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "number",
+        "amount",
+        "cutDateDhaka",
+        "cutMonthDhaka",
+        "cutTimeLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user settings document scoped strictly to its owner."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SavingsEntry" },
+      "description": "Per-user savings cut entries keyed by challenge number string (1 to 365)."
+    }
+  }
+}
